@@ -6,11 +6,25 @@
 
 [English documentation](README.md)
 
+## دانلود برنامه
+
+[![دانلود مستقیم برای ویندوز](assets/download-windows.svg)](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe)
+
+**روی دکمهٔ بالا بزنید، فایل را دانلود کنید و با دوبارکلیک اجرا کنید. نصب پایتون لازم نیست.**
+
+| سیستم‌عامل | نسخه | دانلود |
+| --- | --- | --- |
+| ویندوز ۶۴ بیتی | v3.2.1 · آزمایشی | [دانلود مستقیم EXE](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe) |
+
+فایل را در پوشه‌ای قابل نوشتن ذخیره کنید. این نسخه آزمایشی است؛ نسخه‌ای برای اندروید، مک و لینوکس ارائه نشده است.
+
+[همهٔ نسخه‌ها](https://github.com/cloramin/TelegramProxyFinder/releases) · [فایل بررسی صحت دانلود](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/SHA256SUMS.txt)
+
 ![رابط فارسی برنامه](docs/screenshot-fa.png)
 
 ## شروع سریع
 
-۱. فایل `TelegramProxyFinder.exe` را از بخش Releases مخزن، پس از انتشار نسخه، دریافت کنید. برای اجرای فایل ویندوزی نیازی به نصب پایتون نیست.
+۱. با دکمهٔ «دانلود» بالای همین صفحه، فایل `TelegramProxyFinder.exe` را دریافت کنید. برای اجرا نیازی به نصب پایتون نیست.
 
 ۲. فایل را در پوشه‌ای قابل نوشتن قرار دهید و دوبار کلیک کنید.
 

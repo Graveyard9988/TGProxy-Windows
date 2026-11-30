@@ -6,6 +6,21 @@
 
 [راهنمای فارسی](README.fa.md)
 
+## Download / دانلود
+
+[![Download for Windows](assets/download-windows.svg)](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe)
+
+**برای دانلود مستقیم ویندوز روی دکمهٔ بالا بزنید؛ سپس فایل EXE را اجرا کنید. نصب پایتون لازم نیست.**
+
+| Platform | Version | Download |
+| --- | --- | --- |
+| Windows 64-bit | v3.2.1 · Pre-release | [Download EXE](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe) |
+
+Save the EXE to a writable folder and double-click it. No installer or Python is required.
+This is a preview release. Builds for Android, macOS and Linux are not provided.
+
+[All releases](https://github.com/cloramin/TelegramProxyFinder/releases) · [SHA256 checksum](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/SHA256SUMS.txt) · [راهنمای فارسی](README.fa.md)
+
 ![English desktop interface](docs/screenshot-en.png)
 
 A small desktop tool for discovering public Telegram MTProxy links and checking
@@ -15,8 +30,7 @@ No Telegram login, phone number, API ID or API hash is required.
 
 ## Start in seconds
 
-1. Download `TelegramProxyFinder.exe` from this repository's **Releases** when a
-   release has been published. Alternatively, build it using the instructions below.
+1. Click the **Download for Windows** button above to download `TelegramProxyFinder.exe`.
 2. Put the EXE in a writable folder and double-click it. **Python is not required
    for the Windows executable.**
 3. Click **Find & test**. Quick mode downloads the built-in sources concurrently
