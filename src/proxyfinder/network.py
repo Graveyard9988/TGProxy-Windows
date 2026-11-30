@@ -1,0 +1,108 @@
+"""Input validation, bounded GitHub downloads and public-address TCP probes."""
+import html
+import ipaddress
+import json
+import os
+import re
+import socket
+import statistics
+import time
+import urllib.error
+import urllib.parse as url
+import urllib.request
+
+LINK = re.compile(r'(?:https?://(?:t\.me|telegram\.me)/proxy\?|tg://proxy\?)[^\s<>"\'`]+', re.I)
+MAX_BYTES = 2_000_000
+
+def parse_links(text, source):
+    found = {}
+    for match in LINK.findall(html.unescape(text.replace('\\/', '/'))):
+        try:
+            params = url.parse_qs(url.urlsplit(match.rstrip(').,;]}')).query)
+            server = params['server'][0].strip().lower().rstrip('.')
+            port = int(params['port'][0])
+            secret = params['secret'][0].lower()
+            if not 1 <= port <= 65535 or len(server) > 253:
+                continue
+            try:
+                address = ipaddress.ip_address(server)
+                if not address.is_global:
+                    continue
+            except ValueError:
+                if not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', server) or '.' not in server:
+                    continue
+            # Standard, padded, or fake-TLS hexadecimal secrets.
+            if not re.fullmatch('[0-9a-f]+', secret) or len(secret) % 2:
+                continue
+            if not (len(secret) == 32 or (secret.startswith('dd') and len(secret) == 34)
+                    or (secret.startswith('ee') and 36 <= len(secret) <= 544)):
+                continue
+            link = 'https://t.me/proxy?' + url.urlencode(dict(server=server, port=port, secret=secret))
+            found[link] = dict(link=link, server=server, port=port, secret=secret, source=source)
+        except (KeyError, ValueError, UnicodeError):
+            continue
+    return list(found.values())
+
+class Fetcher:
+    def __init__(self, log, stop):
+        self.log, self.stop = log, stop
+        self.api_blocked = False
+
+    def get(self, address):
+        if self.stop.is_set():
+            raise RuntimeError('Stopped')
+        is_api = url.urlsplit(address).hostname == 'api.github.com'
+        if is_api and self.api_blocked:
+            raise RuntimeError('GitHub API unavailable; using direct sources')
+        headers = {'User-Agent': 'TelegramProxyFinder/1.0', 'Accept': 'application/vnd.github+json' if is_api else 'text/plain'}
+        token = os.environ.get('GITHUB_TOKEN', '').strip()
+        if token and is_api:
+            headers['Authorization'] = 'Bearer ' + token
+        try:
+            with urllib.request.urlopen(urllib.request.Request(address, headers=headers), timeout=6) as response:
+                data = response.read(MAX_BYTES + 1)
+                if len(data) > MAX_BYTES:
+                    raise ValueError('File exceeds 2 MB limit')
+                return data.decode('utf-8', errors='replace')
+        except urllib.error.HTTPError as exc:
+            if is_api and exc.code in (403, 429):
+                self.api_blocked = True
+                self.log('api_limit')
+            raise
+
+
+def tcp_ping(item, stop, timeout=2.5):
+    """Two TCP connections, NOT an MTProto authentication/Telegram health check."""
+    if stop.is_set():
+        return None
+    try:
+        addresses = socket.getaddrinfo(item['server'], item['port'], type=socket.SOCK_STREAM)
+        addresses = [a for a in addresses if ipaddress.ip_address(a[4][0]).is_global]
+        if not addresses:
+            return None
+        timings = []
+        for _ in range(2):
+            if stop.is_set():
+                return None
+            start = time.perf_counter()
+            connected = False
+            for family, kind, proto, _, target in addresses[:3]:
+                remaining = timeout - (time.perf_counter() - start)
+                if remaining <= 0:
+                    break
+                try:
+                    with socket.socket(family, kind, proto) as sock:
+                        sock.settimeout(remaining)
+                        sock.connect(target)
+                    connected = True
+                    break
+                except OSError:
+                    continue
+            if not connected:
+                return None
+            timings.append((time.perf_counter() - start) * 1000)
+        return dict(item, latency_ms=round(statistics.median(timings), 1), checks='TCP 2/2',
+                    tested_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'))
+    except (OSError, ValueError):
+        return None
+
