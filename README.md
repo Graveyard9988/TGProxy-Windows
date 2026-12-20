@@ -2,7 +2,7 @@
 
 <h1 align="center">Telegram Proxy Finder</h1>
 
-<p align="center"><strong>TGProxy · Windows x64</strong> · RAMiN</p>
+<p align="center"><strong>TGProxy · Windows x64</strong> · NiMAR </p>
 
 [![Build](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml/badge.svg)](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml)
 [![Release](https://img.shields.io/github/v/release/cloramin/TGProxy-Windows)](https://github.com/cloramin/TGProxy-Windows/releases/latest)
