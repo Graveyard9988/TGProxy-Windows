@@ -16,6 +16,9 @@ SOURCES = [
     ('SoliSpirit/mtproto', 'master', 'verified.txt'),
     ('0xRadikal/Free-Telegram-Proxy', 'main', 'fast/tg.txt'),
     ('tgmtproxy/telegram-mtproto-proxy-list', 'main', 'proxies.txt'),
+    ('Therealwh/MTPproxyLIST', 'main', 'verified/proxy_all_verified.txt'),
+    ('suryadev-sm/free-mtproto-proxy-list', 'main', 'proxies.txt'),
+    ('leshchenko1979/tgproxy', 'main', 'docs/proxies.txt'),
 ]
 
 class Engine:
