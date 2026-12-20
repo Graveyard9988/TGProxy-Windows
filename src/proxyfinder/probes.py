@@ -1,9 +1,8 @@
 """Two distinct measurements: TCP connect and MTProto relay response time."""
-import ipaddress
 import socket
 import time
 from mtproxy_checker import CheckOptions, Mode, ParsedSecret, ProxyTarget, SecretKind, check_proxy
-from .network import tcp_ping
+from .network import public_address, tcp_ping
 
 def real_delay(item, stop, timeout=4.0):
     """TCP + obfuscated/FakeTLS handshake + nonce-matching resPQ on DC 2.
@@ -27,7 +26,7 @@ def real_delay(item, stop, timeout=4.0):
         else:
             return None, 'INVALID_SECRET'
         addresses = socket.getaddrinfo(item['server'], item['port'], type=socket.SOCK_STREAM)
-        public = list(dict.fromkeys(a[4][0] for a in addresses if ipaddress.ip_address(a[4][0]).is_global))
+        public = list(dict.fromkeys(a[4][0] for a in addresses if public_address(a[4][0])))
         if not public:
             return None, 'NON_PUBLIC_ADDRESS'
         if stop.is_set():

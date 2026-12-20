@@ -176,6 +176,8 @@ class Window(QMainWindow):
             self.settings = json.loads((ROOT / 'settings.json').read_text('utf-8'))
         except (OSError, ValueError):
             pass
+        if not isinstance(self.settings, dict):
+            self.settings = {}
         self.lang = self.settings.get('language', 'en')
         if self.lang not in ('fa', 'en'):
             self.lang = 'fa'
@@ -559,10 +561,11 @@ class Window(QMainWindow):
             return
         self.busy, self.stopped, self.got_done = True, False, False
         self.scan_mode = config['mode']
-        self.logs.clear()
-        self.stats = dict(found=0, tested=0, passed=0, elapsed=0)
-        self.render_logs()
-        self.update_stats()
+        if not config.get('monitor'):
+            self.logs.clear()
+            self.stats = dict(found=0, tested=0, passed=0, elapsed=0)
+            self.render_logs()
+            self.update_stats()
         config.update(limit=int(self.limit.currentText()), timeout=[2, 4, 6][self.timeout.currentIndex()],
                       test_kind=['tcp', 'real', 'both'][self.test_kind.currentIndex()],
                       budget=[45, 120, 3600][self.mode.currentIndex()])
@@ -571,21 +574,30 @@ class Window(QMainWindow):
             config['limit'] = len(config['items'])
             # Preserve original dictionaries for serialization; invalidate stale test results.
             config['items'] = [dict(x) for x in config['items']]
-            for item in config['items']:
-                self.items[item['link']] = dict(item, state='testing', tested_at='')
-                for prefix in ('tcp', 'real') if config['test_kind'] == 'both' else (config['test_kind'],):
-                    self.items[item['link']][prefix + '_ms'] = None
-                    self.items[item['link']][prefix + '_status'] = 'testing'
-            self.render_table()
-        self.set_status('starting')
+            if not self.tools.checking:
+                for item in config['items']:
+                    self.items[item['link']] = dict(item, state='testing', tested_at='')
+                    for prefix in ('tcp', 'real') if config['test_kind'] == 'both' else (config['test_kind'],):
+                        self.items[item['link']][prefix + '_ms'] = None
+                        self.items[item['link']][prefix + '_status'] = 'testing'
+                self.render_table()
+        if not self.tools.checking:
+            self.set_status('starting')
+            self.progress.setValue(0)
         self.set_busy(True)
-        self.progress.setValue(0)
         self.buffer = b''
         self.event_offset = 0
-        self.scan_temp = tempfile.TemporaryDirectory(prefix='scan-', dir=ROOT)
-        self.config_path = Path(self.scan_temp.name) / 'config.json'
-        self.events_path = Path(self.scan_temp.name) / 'events.jsonl'
-        self.config_path.write_text(json.dumps(config), encoding='utf-8')
+        self.scan_temp = None
+        try:
+            self.scan_temp = tempfile.TemporaryDirectory(prefix='scan-', dir=ROOT)
+            self.config_path = Path(self.scan_temp.name) / 'config.json'
+            self.events_path = Path(self.scan_temp.name) / 'events.jsonl'
+            self.config_path.write_text(json.dumps(config), encoding='utf-8')
+        except OSError:
+            self.abort_start(self.t('save_error'))
+            return
+        if self.process is not None:
+            self.process.deleteLater()
         self.process = QProcess(self)
         self.process.setWorkingDirectory(str(APP_ROOT))
         self.process.finished.connect(self.finished)
@@ -595,6 +607,7 @@ class Window(QMainWindow):
         else:
             program = str(Path(sys.executable).with_name('python.exe')) if os.name == 'nt' else sys.executable
             args = [str(PROJECT_ROOT / 'run.py'), '--worker', str(self.config_path), str(self.events_path)]
+        self.render_pending = False
         self.last_render = 0
         self.event_timer.start()
         self.process.start(program, args)
@@ -624,6 +637,8 @@ class Window(QMainWindow):
             if kind == 'result':
                 item = event['item']
                 self.tools.record(item)
+                if self.tools.checking:
+                    continue
                 if item.get('state') in ('reachable', 'verified') or item.get('tcp_ms') is not None or self.scan_mode == 'test':
                     previous = self.items.get(item['link'], {})
                     self.items[item['link']] = dict(previous, **item)
@@ -631,7 +646,7 @@ class Window(QMainWindow):
                         self.items[item['link']]['real_ms'] = None
                         self.items[item['link']]['real_status'] = 'not_tested'
                     changed = True
-            elif kind == 'progress':
+            elif kind == 'progress' and not self.tools.checking:
                 self.stats.update({k: event[k] for k in ('found', 'tested', 'elapsed')})
                 self.update_stats()
                 self.progress.setValue(min(100, int(100 * event['elapsed'] / event['budget'])))
@@ -641,23 +656,42 @@ class Window(QMainWindow):
                 self.timed_out = event['timed_out']
             elif kind in TEXT:
                 self.log_event(kind, **event)
-        if changed and time.monotonic() - getattr(self, 'last_render', 0) >= min(3, len(self.items) / 2000):
+        if changed:
+            self.render_pending = True
+        if getattr(self, 'render_pending', False) and time.monotonic() - getattr(self, 'last_render', 0) >= min(3, len(self.items) / 2000):
+            self.render_pending = False
             self.last_render = time.monotonic()
             self.render_table()
             self.update_stats()
 
     def process_error(self, error):
         if error == QProcess.ProcessError.FailedToStart:
-            self.log_event('fatal', error=self.process.errorString())
-            self.finish_ui()
-            self.set_status('fatal', error=self.process.errorString())
+            self.abort_start(self.process.errorString())
 
-    def finished(self, *args):
-        self.read_events()
+    def abort_start(self, error):
+        self.log_event('fatal', error=error)
+        self.interrupt_pending()
+        self.finish_ui()
+        self.tools.checking = False
+        self.set_status('fatal', error=error)
+
+    def interrupt_pending(self):
         for item in self.items.values():
             if item.get('state') == 'testing':
                 item['state'] = 'interrupted'
+                for key in ('real_status', 'tcp_status'):
+                    if item.get(key) == 'testing':
+                        item[key] = 'interrupted'
         self.render_table()
+
+    def finished(self, *args):
+        self.read_events()
+        if self.tools.checking:
+            self.finish_ui()
+            self.tools.finish()
+            self.tools.checking = False
+            return
+        self.interrupt_pending()
         self.finish_ui()
         self.tools.finish()
         count = len(self.reachable())
@@ -673,12 +707,16 @@ class Window(QMainWindow):
 
     def finish_ui(self):
         self.event_timer.stop()
-        if hasattr(self, 'scan_temp'):
-            self.scan_temp.cleanup()
+        if getattr(self, 'scan_temp', None):
+            try:
+                self.scan_temp.cleanup()
+            except OSError:
+                self.log_event('save_error')
+            self.scan_temp = None
         self.busy = False
         self.set_busy(False)
         self.update_stats()
-        if self.got_done and not self.timed_out:
+        if not self.tools.checking and self.got_done and not self.timed_out:
             self.progress.setValue(100)
 
     def cancel(self):
@@ -804,11 +842,14 @@ class Window(QMainWindow):
                 self.set_status('invalid')
 
     def closeEvent(self, event):
+        self.tools.timer.stop()
+        self.tools.tray.hide()
         try:
             self.save_settings()
         except OSError:
             pass
         if self.process and self.process.state() != QProcess.ProcessState.NotRunning:
+            self.stopped = True
             self.process.kill()
             self.process.waitForFinished(1000)
         event.accept()

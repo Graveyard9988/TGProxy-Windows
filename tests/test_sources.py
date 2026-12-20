@@ -26,3 +26,11 @@ class SourceFormats(unittest.TestCase):
     def test_bad_secrets(self):
         for raw in ('bad!', 'G' * 22, 'a' * 33, 'A' * 365, 'AQ=='):
             self.assertFalse(parse_links(self.prefix + raw, 'feed'))
+
+    def test_base64_that_looks_like_hex(self):
+        link = self.prefix + 'A' * 22
+        self.assertEqual(parse_links(link, 'feed')[0]['secret'], '00' * 16)
+
+    def test_multicast_is_not_a_proxy(self):
+        link = self.prefix.replace('example.org', '224.0.0.1') + 'ab' * 16
+        self.assertFalse(parse_links(link, 'feed'))

@@ -15,6 +15,11 @@ import urllib.request
 LINK = re.compile(r'(?:https?://(?:t\.me|telegram\.me)/proxy\?|tg://proxy\?)[^|\s<>"\'`]+', re.I)
 MAX_BYTES = 2_000_000
 
+def public_address(value):
+    ip = ipaddress.ip_address(value)
+    return ip.is_global and not ip.is_multicast
+
+
 def parse_links(text, source):
     found = {}
     for match in LINK.findall(html.unescape(text.replace('\\/', '/'))):
@@ -23,7 +28,7 @@ def parse_links(text, source):
             server = params['server'][0].strip().lower().rstrip('.')
             port = int(params['port'][0])
             raw = params['secret'][0]
-            if re.fullmatch(r'[0-9a-fA-F]+', raw):
+            if len(raw) not in (22, 23) and re.fullmatch(r'[0-9a-fA-F]+', raw):
                 secret = raw.lower()
             elif len(raw) <= 364 and re.fullmatch(r'[A-Za-z0-9_-]+={0,2}', raw):
                 # Telegram URL-safe Base64 secrets are case sensitive.
@@ -37,8 +42,7 @@ def parse_links(text, source):
             if not 1 <= port <= 65535 or len(server) > 253:
                 continue
             try:
-                address = ipaddress.ip_address(server)
-                if not address.is_global:
+                if not public_address(server):
                     continue
             except ValueError:
                 if not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?', server) or '.' not in server:
@@ -89,7 +93,7 @@ def tcp_ping(item, stop, timeout=2.5):
         return None
     try:
         addresses = socket.getaddrinfo(item['server'], item['port'], type=socket.SOCK_STREAM)
-        addresses = [a for a in addresses if ipaddress.ip_address(a[4][0]).is_global]
+        addresses = [a for a in addresses if public_address(a[4][0])]
         if not addresses:
             return None
         timings = []
@@ -119,13 +123,20 @@ def tcp_ping(item, stop, timeout=2.5):
         return None
 
 
-
 def source_host(address):
+    if len(address) > 4096 or not address.isascii() or not address.isprintable():
+        raise ValueError('Expected an encoded HTTPS URL')
     parsed = url.urlsplit(address)
     if (parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
             or parsed.port not in (443, None) or parsed.fragment
             or any(c.isspace() or c == '\\' for c in address)):
         raise ValueError('Expected public HTTPS URL')
+    try:
+        public = public_address(parsed.hostname)
+    except ValueError:
+        public = '.' in parsed.hostname and bool(re.fullmatch(r'[a-z0-9.-]+', parsed.hostname))
+    if not public:
+        raise ValueError('Expected public HTTPS host')
     return parsed.hostname
 
 
@@ -138,8 +149,7 @@ def public_list(address):
     parsed = url.urlsplit(address)
     path = url.urlunsplit(('', '', parsed.path or '/', parsed.query, ''))
     for family, kind, proto, _, target in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
-        ip = ipaddress.ip_address(target[0])
-        if not ip.is_global or ip.is_multicast:
+        if not public_address(target[0]):
             continue
         conn = http.client.HTTPSConnection(host, timeout=6)
         try:

@@ -21,6 +21,9 @@ SOURCES = [
     ('leshchenko1979/tgproxy', 'main', 'docs/proxies.txt'),
 ]
 
+CACHE_LIMIT = 20000
+
+
 class Engine:
     def __init__(self, config, emit):
         self.config, self.emit = config, emit
@@ -42,7 +45,10 @@ class Engine:
         items = list(items)
         if fresh:
             with self.lock:
-                self.fresh.update({x['link']: x for x in items})
+                for item in items:
+                    if len(self.fresh) >= CACHE_LIMIT or self.stop.is_set():
+                        break
+                    self.fresh.setdefault(item['link'], item)
         if cap is not None and len(items) > cap:
             items = random.Random(7).sample(items, cap)
         with self.lock:
@@ -86,13 +92,18 @@ class Engine:
                     self.result(item, checked)
             self.jobs.task_done()
 
+    def add_source(self, items):
+        # Give late feeds a chance. Fill spare slots once all downloads finish.
+        cap = max(1, self.limit // 3) if self.limit < 15000 else None
+        self.add(items, fresh=True, cap=cap)
+
     def fetch_file(self, repo, branch, path):
         address = f'https://raw.githubusercontent.com/{repo}/{url.quote(branch, safe="")}/{url.quote(path)}'
         self.send('source_start', source=repo)
         try:
             fetcher = Fetcher(lambda _: None, self.stop)
             items = parse_links(fetcher.get(address), address)
-            self.add(items, fresh=True, cap=None if self.limit == 15000 else max(30, self.limit // 3))
+            self.add_source(items)
             self.send('source_ok', source=repo, count=len(items))
         except Exception as exc:
             self.send('source_error', source=repo, error=type(exc).__name__)
@@ -103,7 +114,7 @@ class Engine:
             label = source_host(address)
             self.send('source_start', source=label)
             items = parse_links(public_list(address), label)
-            self.add(items, fresh=True)
+            self.add_source(items)
             self.send('source_ok', source=label, count=len(items))
         except Exception as exc:
             self.send('source_error', source=label, error=type(exc).__name__)
@@ -160,7 +171,7 @@ class Engine:
             try:
                 cached = json.loads((ROOT / 'cache.json').read_text('utf-8'))
                 items = []
-                for item in cached[:20000]:
+                for item in cached[:CACHE_LIMIT]:
                     items.extend(parse_links(item['link'], item.get('source', 'cache')))
                 self.add(items, cap=min(40, max(1, self.limit // 5)))
                 self.send('cache', count=min(len(items), 40, max(1, self.limit // 5)))
@@ -172,9 +183,14 @@ class Engine:
                 self.launch_source(self.fetch_file, *source)
             if self.config.get('discover'):
                 self.launch_source(self.discover)
+        filled = False
         while not self.stop.is_set():
             elapsed = time.monotonic() - started
             with self.lock:
+                if not self.fetching and not filled and elapsed < budget:
+                    filled = True
+                    if len(self.items) < self.limit:
+                        self.add(self.fresh.values())
                 self.send('progress', found=len(self.items), tested=self.tested, failed=self.failed,
                           active=self.active, fetching=self.fetching, elapsed=round(elapsed), budget=budget)
                 complete = self.fetching == 0 and self.tested == len(self.endpoints)

@@ -38,6 +38,47 @@ def launch(item):
     return False
 
 
+def validated_settings(data):
+    """Recover usable fields independently when settings are partial or damaged."""
+    if not isinstance(data, dict):
+        return {}
+    clean = {}
+    ranges = dict(profile=(0, 2), theme=(0, 2), accent=(0, 2), mode=(0, 2),
+                  timeout=(0, 2), size=(11, 16), radius=(0, 14))
+    for key, (low, high) in ranges.items():
+        value = data.get(key)
+        if type(value) is int and low <= value <= high:
+            clean[key] = value
+    if data.get('limit') in ('100', '300', '500', '1000', '3000', '15000'):
+        clean['limit'] = data['limit']
+    clean['monitor'] = data.get('monitor') is True
+    if isinstance(data.get('favorites'), list):
+        clean['favorites'] = [v for v in data['favorites'] if isinstance(v, str)]
+    if isinstance(data.get('sources'), list):
+        clean['sources'] = []
+        for address in data['sources'][:12]:
+            if isinstance(address, str):
+                try:
+                    source_host(address)
+                except ValueError:
+                    continue
+                if address not in clean['sources']:
+                    clean['sources'].append(address)
+    history = data.get('history')
+    clean['history'] = []
+    for row in history[:50] if isinstance(history, list) else ():
+        if not isinstance(row, list) or len(row) != 3:
+            continue
+        stamp, status, counts = row
+        if not isinstance(stamp, str) or status not in ('✓', '…') or not isinstance(counts, dict):
+            continue
+        if all(isinstance(pair, list) and len(pair) == 2 and
+               all(type(n) is int for n in pair) and 0 <= pair[1] <= pair[0]
+               for pair in counts.values()):
+            clean['history'].append(row)
+    return clean
+
+
 class Tools:
     def __init__(self, window, root, style):
         self.w, self.style = window, style
@@ -45,9 +86,7 @@ class Tools:
         QNetworkInformation.loadDefaultBackend()
         self.path = root / 'tools.json'
         try:
-            self.data = json.loads(self.path.read_text('utf8'))
-            if not isinstance(self.data, dict):
-                self.data = {}
+            self.data = validated_settings(json.loads(self.path.read_text('utf8')))
         except (ValueError, OSError):
             self.data = {}
         self.favorites = {x['link']: x for x in parse_links(
@@ -79,8 +118,9 @@ class Tools:
 
     def restore(self):
         d = self.data
-        self.timer.stop()
-        if d.get('monitor'):
+        if not d.get('monitor'):
+            self.timer.stop()
+        elif not self.timer.isActive():
             self.timer.start(15 * 60 * 1000)
         self.tray.setVisible(bool(d.get('monitor')))
         style = self.style
@@ -97,14 +137,15 @@ class Tools:
         self.w.setStyleSheet(style.replace('13px', '%dpx' % d.get('size', 13)))
         if 'limit' in d:
             self.w.limit.setCurrentText(d['limit'])
-            self.w.mode.setCurrentIndex(d['mode'])
-            self.w.timeout.setCurrentIndex(d['timeout'])
+            self.w.mode.setCurrentIndex(d.get('mode', 0))
+            self.w.timeout.setCurrentIndex(d.get('timeout', 1))
 
     def configure(self, config):
         self.counts = {}
         self.down = []
         self.checking = config.get('monitor', False)
-        config['sources'] = self.data.get('sources', SEEDS)
+        if config.get('mode') == 'find':
+            config['sources'] = self.data.get('sources', SEEDS)
         profile = self.data.get('profile', 0)
         config['workers'] = [24, 32, 10][profile]
         network = QNetworkInformation.instance()
@@ -140,7 +181,9 @@ class Tools:
             self.w.begin(dict(mode="test", items=list(self.favorites.values()), monitor=True))
 
     def connect(self):
-        selected = self.w.selected()
+        self.open_telegram(self.w.selected())
+
+    def open_telegram(self, selected):
         if len(selected) != 1:
             self.w.set_status('choose')
         elif not launch(selected[0]):
@@ -180,6 +223,7 @@ class Tools:
             for item in self.favorites.values():
                 listing.addItem(item['server'] + ':' + str(item['port']) + '   …' + item['secret'][-6:])
             listing.setCurrentRow(0)
+
         def refresh():
             populate()
             w.render_table()
@@ -203,7 +247,7 @@ class Tools:
         page.addLayout(row)
         button(row, tr('★ Add selection', '★ افزودن انتخاب‌ها'), add).setEnabled(bool(w.selected()))
         button(row, tr('Remove', 'حذف'), remove)
-        button(row, 'Telegram', lambda: current() and launch(current()))
+        button(row, 'Telegram', lambda: current() and self.open_telegram([current()]))
         button(row, tr('Test all', 'تست همه'), lambda: test(list(self.favorites.values()))).setEnabled(not w.busy)
         populate()
         monitor = QCheckBox(tr('Check every 15 minutes while open and idle · notify on failure',
@@ -244,7 +288,7 @@ class Tools:
                     items = decode(QImage(path))
                 except (ValueError, RuntimeError):
                     items = []
-                if not items:
+                if len(items) != 1:
                     QMessageBox.warning(dialog, 'QR', w.t('invalid'))
                 elif QMessageBox.question(dialog, 'QR', tr('Test proxy?', 'پروکسی تست شود؟') +
                         '\n' + items[0]['server'] + ':' + str(items[0]['port'])) == QMessageBox.StandardButton.Yes:
@@ -339,6 +383,6 @@ class Tools:
         row = QHBoxLayout()
         layout.addLayout(row)
         button(row, w.t('cancel'), dialog.reject)
-        button(row, tr('Save settings', 'ذخیره تنظیمات'), apply)
+        button(row, tr('Save settings', 'ذخیره تنظیمات'), apply).setEnabled(not w.busy)
         dialog.exec()
         dialog.deleteLater()
