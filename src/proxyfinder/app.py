@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
     QLabel, QPushButton, QComboBox, QCheckBox, QLineEdit, QTableWidget, QTableWidgetItem,
     QHeaderView, QAbstractItemView, QFrame, QProgressBar, QTextEdit, QDialog,
     QDialogButtonBox, QMessageBox, QSizePolicy)
+from .extras import Tools
 from .network import parse_links
 from .table import ProxyTable
 from .paths import DATA_DIR, APP_ROOT, PROJECT_ROOT, asset
@@ -21,6 +22,7 @@ TEXT = {
  'title': ('TGProxy', 'TGProxy'),
  'find': ('پیدا کردن و تست', 'Find & test'),
  'stop': ('توقف', 'Stop'),
+ 'full': ('کامل · ۶۰ دقیقه', 'Full · 60 minutes'),
  'quick': ('سریع · ۴۵ ثانیه', 'Quick · 45 seconds'),
  'deep': ('گسترده · ۱۲۰ ثانیه', 'Extended · 120 seconds'),
  'limit': ('حداکثر لینک', 'Link limit'),
@@ -202,6 +204,9 @@ class Window(QMainWindow):
         heading.addWidget(logo)
         heading.addWidget(self.label('title', 'title'))
         heading.addStretch()
+        self.tools = Tools(self, ROOT, STYLE)
+        heading.addWidget(self.tools.button)
+        heading.addWidget(self.tools.connect_button)
         self.language = QPushButton()
         self.language.setFixedHeight(32)
         self.language.clicked.connect(self.toggle_language)
@@ -227,10 +232,10 @@ class Window(QMainWindow):
         self.find_button = self.button('find', self.find, 'primary')
         self.stop_button = self.button('stop', self.cancel, 'stop')
         self.stop_button.setEnabled(False)
-        self.mode = self.combo(['quick', 'deep'])
+        self.mode = self.combo(['quick', 'deep', 'full'])
         self.limit = QComboBox()
         self.limit.setFixedHeight(36)
-        self.limit.addItems(['100', '300', '500', '1000', '3000'])
+        self.limit.addItems(['100', '300', '500', '1000', '3000', '15000'])
         self.limit.setCurrentText('300')
         self.limit.setLayoutDirection(LTR)
         controls.addWidget(self.find_button)
@@ -348,6 +353,7 @@ class Window(QMainWindow):
         self.event_timer = QTimer(self)
         self.event_timer.setInterval(100)
         self.event_timer.timeout.connect(self.read_events)
+        self.tools.restore()
         self.refresh_language()
         self.apply_sort()
 
@@ -389,6 +395,7 @@ class Window(QMainWindow):
         self.setLayoutDirection(RTL if self.lang == 'fa' else LTR)
         self.setWindowTitle(self.t('title'))
         self.activity_dialog.setWindowTitle(self.t('activity'))
+        self.tools.translate()
         self.language.setText('English' if self.lang == 'fa' else 'فارسی')
         self.language.setLayoutDirection(LTR if self.lang == 'fa' else RTL)
         for widget, key in self.bindings:
@@ -478,7 +485,8 @@ class Window(QMainWindow):
                     timed_out = key == 'real_ms' and 'TIMEOUT' in str(item.get('real_error', ''))
                     return self.t('test_timeout' if timed_out else 'test_failed')
                 return '—'
-            values = [self.t(item.get('state', 'testing')), item['server'], str(item['port']),
+            star = '★ ' if item['link'] in self.tools.favorites else ''
+            values = [star + self.t(item.get('state', 'testing')), item['server'], str(item['port']),
                       number('tcp_ms'), number('real_ms'), source, item.get('tested_at', '')[11:19] or '—']
             for col, value in enumerate(values):
                 cell = NumericItem(value) if col in (2, 3, 4, 6) else QTableWidgetItem(value)
@@ -537,7 +545,7 @@ class Window(QMainWindow):
             return
         self.items.clear()
         self.table.setRowCount(0)
-        self.begin({'mode': 'find', 'discover': self.mode.currentIndex() == 1})
+        self.begin({'mode': 'find', 'discover': self.mode.currentIndex() > 0})
 
     def retest(self, selected):
         items = self.selected() if selected else list(self.items.values())
@@ -557,7 +565,8 @@ class Window(QMainWindow):
         self.update_stats()
         config.update(limit=int(self.limit.currentText()), timeout=[2, 4, 6][self.timeout.currentIndex()],
                       test_kind=['tcp', 'real', 'both'][self.test_kind.currentIndex()],
-                      budget=120 if self.mode.currentIndex() == 1 else 45)
+                      budget=[45, 120, 3600][self.mode.currentIndex()])
+        self.tools.configure(config)
         if config['mode'] == 'test':
             config['limit'] = len(config['items'])
             # Preserve original dictionaries for serialization; invalidate stale test results.
@@ -586,6 +595,7 @@ class Window(QMainWindow):
         else:
             program = str(Path(sys.executable).with_name('python.exe')) if os.name == 'nt' else sys.executable
             args = [str(PROJECT_ROOT / 'run.py'), '--worker', str(self.config_path), str(self.events_path)]
+        self.last_render = 0
         self.event_timer.start()
         self.process.start(program, args)
 
@@ -603,8 +613,9 @@ class Window(QMainWindow):
             self.buffer += stream.read()
             self.event_offset = stream.tell()
         changed = False
-        while b'\n' in self.buffer:
-            line, self.buffer = self.buffer.split(b'\n', 1)
+        lines = self.buffer.split(b'\n')
+        self.buffer = lines.pop()
+        for line in lines:
             try:
                 event = json.loads(line)
             except ValueError:
@@ -612,6 +623,7 @@ class Window(QMainWindow):
             kind = event.pop('type')
             if kind == 'result':
                 item = event['item']
+                self.tools.record(item)
                 if item.get('state') in ('reachable', 'verified') or item.get('tcp_ms') is not None or self.scan_mode == 'test':
                     previous = self.items.get(item['link'], {})
                     self.items[item['link']] = dict(previous, **item)
@@ -629,7 +641,8 @@ class Window(QMainWindow):
                 self.timed_out = event['timed_out']
             elif kind in TEXT:
                 self.log_event(kind, **event)
-        if changed:
+        if changed and time.monotonic() - getattr(self, 'last_render', 0) >= min(3, len(self.items) / 2000):
+            self.last_render = time.monotonic()
             self.render_table()
             self.update_stats()
 
@@ -646,6 +659,7 @@ class Window(QMainWindow):
                 item['state'] = 'interrupted'
         self.render_table()
         self.finish_ui()
+        self.tools.finish()
         count = len(self.reachable())
         if self.stopped:
             self.set_status('stopped')

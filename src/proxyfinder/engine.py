@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 import urllib.parse as url
-from .network import Fetcher, parse_links
+from .network import Fetcher, parse_links, public_list, source_host
 from .probes import measure
 from .paths import DATA_DIR as ROOT
 
@@ -27,7 +27,7 @@ class Engine:
         self.items, self.endpoints, self.finished = {}, {}, {}
         self.tested = self.active = self.failed = self.fetching = 0
         self.fresh = {}
-        self.limit = min(3000, max(1, int(config.get('limit', 300))))
+        self.limit = min(15000, max(1, int(config.get('limit', 300))))
         self.kind = config.get('test_kind', 'both')
         if self.kind not in ('tcp', 'real', 'both'):
             raise ValueError('Invalid test kind')
@@ -89,10 +89,21 @@ class Engine:
         try:
             fetcher = Fetcher(lambda _: None, self.stop)
             items = parse_links(fetcher.get(address), address)
-            self.add(items, fresh=True, cap=max(30, self.limit // 3))
+            self.add(items, fresh=True, cap=None if self.limit == 15000 else max(30, self.limit // 3))
             self.send('source_ok', source=repo, count=len(items))
         except Exception as exc:
             self.send('source_error', source=repo, error=type(exc).__name__)
+
+    def extra_source(self, address):
+        label = 'HTTPS'
+        try:
+            label = source_host(address)
+            self.send('source_start', source=label)
+            items = parse_links(public_list(address), label)
+            self.add(items, fresh=True)
+            self.send('source_ok', source=label, count=len(items))
+        except Exception as exc:
+            self.send('source_error', source=label, error=type(exc).__name__)
 
     def producer(self, fn, *args):
         try:
@@ -133,8 +144,8 @@ class Engine:
     def run(self):
         ROOT.mkdir(parents=True, exist_ok=True)
         started = time.monotonic()
-        budget = min(180, max(1, float(self.config.get('budget', 45))))
-        for _ in range(24):
+        budget = min(3600, max(1, float(self.config.get('budget', 45))))
+        for _ in range(max(1, min(32, self.config.get("workers", 24)))):
             threading.Thread(target=self.tester, daemon=True).start()
         if self.config.get('mode') == 'test':
             items = []
@@ -152,6 +163,8 @@ class Engine:
                 self.send('cache', count=min(len(items), 40, max(1, self.limit // 5)))
             except (OSError, ValueError, KeyError, TypeError):
                 pass
+            for address in self.config.get('sources', [])[:12]:
+                self.launch_source(self.extra_source, address)
             for source in SOURCES:
                 self.launch_source(self.fetch_file, *source)
             if self.config.get('discover'):

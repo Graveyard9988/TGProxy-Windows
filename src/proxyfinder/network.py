@@ -106,3 +106,45 @@ def tcp_ping(item, stop, timeout=2.5):
     except (OSError, ValueError):
         return None
 
+
+
+def source_host(address):
+    parsed = url.urlsplit(address)
+    if (parsed.scheme != 'https' or not parsed.hostname or parsed.username is not None
+            or parsed.port not in (443, None) or parsed.fragment
+            or any(c.isspace() or c == '\\' for c in address)):
+        raise ValueError('Expected public HTTPS URL')
+    return parsed.hostname
+
+
+def public_list(address):
+    """Pin the connection to a checked public address. Never follow redirects."""
+    import http.client
+    import ssl
+
+    host = source_host(address)
+    parsed = url.urlsplit(address)
+    path = url.urlunsplit(('', '', parsed.path or '/', parsed.query, ''))
+    for family, kind, proto, _, target in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
+        ip = ipaddress.ip_address(target[0])
+        if not ip.is_global or ip.is_multicast:
+            continue
+        conn = http.client.HTTPSConnection(host, timeout=6)
+        try:
+            with socket.socket(family, kind, proto) as sock:
+                sock.settimeout(6)
+                sock.connect(target)
+                conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
+                conn.request('GET', path, headers={'User-Agent': 'TGProxy/3'})
+                with conn.getresponse() as response:
+                    if response.status != 200:
+                        raise ValueError('Source unavailable')
+                    data = response.read(MAX_BYTES + 1)
+                    if len(data) > MAX_BYTES:
+                        raise ValueError('Source too large')
+                    return data.decode('utf-8', 'replace')
+        except OSError:
+            continue
+        finally:
+            conn.close()
+    raise ValueError('No reachable public address')
