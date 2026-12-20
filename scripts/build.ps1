@@ -20,3 +20,8 @@ try {
 } finally {
     Pop-Location
 }
+
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    python scripts/verify_windows.py "$OutputDirectory/TGProxy.exe"
+    if ($LASTEXITCODE -ne 0) { throw 'Packaged Windows verification failed' }
+}
