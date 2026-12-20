@@ -1,36 +1,29 @@
-<p align="center"><img src="assets/icon.png" width="76" alt="Telegram Proxy Finder"></p>
+<p align="center"><img src="assets/icon.png" width="76" alt="TGProxy"></p>
 
 <h1 align="center">Telegram Proxy Finder</h1>
-<p align="center">Find public MTProxy links. Measure TCP and real relay delay. Copy what you need.</p>
-<p align="center"><strong>Windows · English / فارسی · Portable EXE · MIT</strong></p>
 
-[راهنمای فارسی](README.fa.md)
+<p align="center"><strong>TGProxy · Windows x64</strong> · RAMiN</p>
 
-## Download / دانلود
+[![Build](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml/badge.svg)](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/github/v/release/cloramin/TGProxy-Windows)](https://github.com/cloramin/TGProxy-Windows/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-247560)](LICENSE)
 
-[![Download for Windows](assets/download-windows.svg)](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe)
+[فارسی](README.fa.md) · [TGProxy for Android](https://github.com/cloramin/TGProxy-Android) · [Changelog](CHANGELOG.md)
 
-**برای دانلود مستقیم ویندوز روی دکمهٔ بالا بزنید؛ سپس فایل EXE را اجرا کنید. نصب پایتون لازم نیست.**
+Find public Telegram MTProxy links and compare response times on your connection. No Telegram account is required.
 
-| Platform | Version | Download |
-| --- | --- | --- |
-| Windows 64-bit | v3.2.1 · Pre-release | [Download EXE](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe) |
+[![Download TGProxy for Windows](assets/download-windows.svg)](https://github.com/cloramin/TGProxy-Windows/releases/latest/download/TGProxy.exe)
 
-Save the EXE to a writable folder and double-click it. No installer or Python is required.
-This is a preview release. Builds for Android, macOS and Linux are not provided.
+[SHA-256](https://github.com/cloramin/TGProxy-Windows/releases/latest/download/SHA256SUMS.txt) · [All releases](https://github.com/cloramin/TGProxy-Windows/releases)
 
-[All releases](https://github.com/cloramin/TelegramProxyFinder/releases) · [SHA256 checksum](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/SHA256SUMS.txt) · [راهنمای فارسی](README.fa.md)
+Save the portable EXE in a writable folder. It opens in English on first use and remembers your language selection. Choose **فارسی** to switch to Persian.
 
-![English desktop interface](docs/screenshot-en.png)
+![TGProxy on Windows](docs/screenshot-en.png)
 
-A small desktop tool for discovering public Telegram MTProxy links and checking
-them on **your current internet connection**. Results arrive progressively, with
-separate measurements for an open TCP port and an actual MTProto relay response.
-No Telegram login, phone number, API ID or API hash is required.
 
 ## Start in seconds
 
-1. Click the **Download for Windows** button above to download `TelegramProxyFinder.exe`.
+1. Click the **Download for Windows** button above to download `TGProxy.exe`.
 2. Put the EXE in a writable folder and double-click it. **Python is not required
    for the Windows executable.**
 3. Click **Find & test**. Quick mode downloads the built-in sources concurrently
@@ -164,7 +157,7 @@ python -m pip install -r requirements-build.txt
 .\scripts\build.ps1 -Mode onefile
 ```
 
-The standalone output is `dist/TelegramProxyFinder.exe`. The one-folder build
+The standalone output is `dist/TGProxy.exe`. The one-folder build
 is useful for debugging; distribute its whole directory together. The
 single-file build extracts its runtime temporarily, so its first start can be
 slower. Builds are not digitally signed by this project.

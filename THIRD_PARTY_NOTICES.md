@@ -9,6 +9,11 @@ The project code is MIT-licensed. Its dependencies retain their own licenses.
 | [cryptography](https://github.com/pyca/cryptography) | Apache-2.0 or BSD-3-Clause and bundled dependency notices | AES-CTR and X25519 |
 | [Python](https://docs.python.org/3/license.html) | PSF license | Runtime included in Windows builds |
 | [PyInstaller](https://pyinstaller.org/en/stable/license.html) | GPL with bootloader distribution exception | Executable packaging |
+| [OkHttp](https://square.github.io/okhttp/) | Apache-2.0 | Android source downloads |
+| [Bouncy Castle](https://www.bouncycastle.org/about.html) | MIT-style license | Android X25519 and cryptographic primitives |
+| [AndroidX](https://developer.android.com/jetpack/androidx) | Apache-2.0 | Android interface and lifecycle |
+| [Material Components for Android](https://material.io/components/android) | Apache-2.0 | Android interface widgets |
+| [Kotlin and coroutines](https://kotlinlang.org/docs/reference/) | Apache-2.0 | Android implementation |
 
 `src/mtproxy_checker/` is an unmodified vendored copy of upstream commit
 `80224c93c47242575107c83eb603d675e49226e8`. The public checker is wrapped by

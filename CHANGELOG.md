@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.2
+
+- Renamed the window and portable executable to TGProxy.
+- Default to English on first launch and preserve saved language settings.
+- Updated the standalone Windows build and download links.
+
+
 ## 3.2.1
 
 - Copy actions clear the row selection and dismiss the copy/trash toolbar.
@@ -53,3 +60,4 @@
 
 - Qt interface with native bidirectional text and larger scrollable results.
 - Concurrent source downloads, progressive results and bounded scan lifetimes.
+

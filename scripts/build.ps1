@@ -8,7 +8,7 @@ $ProjectRoot = Split-Path $PSScriptRoot -Parent
 Push-Location $ProjectRoot
 try {
     $BuildArgs = @('-m', 'PyInstaller', '--noconfirm', '--windowed',
-        "--$Mode", '--name', 'TelegramProxyFinder', '--paths', "$ProjectRoot\src",
+        "--$Mode", '--name', 'TGProxy', '--paths', "$ProjectRoot\src",
         '--distpath', $OutputDirectory, '--workpath', $WorkDirectory, '--specpath', $WorkDirectory,
         '--icon', "$ProjectRoot\assets\icon.ico", '--add-data', "$ProjectRoot\assets;assets",
         '--add-data', "$ProjectRoot\third_party;third_party", '--add-data', "$ProjectRoot\LICENSE;third_party",

@@ -18,7 +18,7 @@ from .paths import DATA_DIR, APP_ROOT, PROJECT_ROOT, asset
 ROOT = DATA_DIR
 LTR, RTL = Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft
 TEXT = {
- 'title': ('پروکسی‌یاب تلگرام', 'Telegram Proxy Finder'),
+ 'title': ('TGProxy', 'TGProxy'),
  'find': ('پیدا کردن و تست', 'Find & test'),
  'stop': ('توقف', 'Stop'),
  'quick': ('سریع · ۴۵ ثانیه', 'Quick · 45 seconds'),
@@ -174,7 +174,7 @@ class Window(QMainWindow):
             self.settings = json.loads((ROOT / 'settings.json').read_text('utf-8'))
         except (OSError, ValueError):
             pass
-        self.lang = self.settings.get('language', 'fa')
+        self.lang = self.settings.get('language', 'en')
         if self.lang not in ('fa', 'en'):
             self.lang = 'fa'
         self.items, self.logs = {}, []

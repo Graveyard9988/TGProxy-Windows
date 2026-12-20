@@ -1,30 +1,31 @@
+<p align="center"><img src="assets/icon.png" width="76" alt="TGProxy"></p>
+
+<h1 align="center">Telegram Proxy Finder</h1>
+
+<p align="center"><strong>TGProxy · Windows x64</strong> · RAMiN</p>
+
+[![Build](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml/badge.svg)](https://github.com/cloramin/TGProxy-Windows/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/github/v/release/cloramin/TGProxy-Windows)](https://github.com/cloramin/TGProxy-Windows/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-247560)](LICENSE)
+
+[English](README.md) · [TGProxy for Android](https://github.com/cloramin/TGProxy-Android) · [Changelog](CHANGELOG.md)
+
 <div dir="rtl">
 
-# پروکسی‌یاب تلگرام
+پروکسی‌های عمومی تلگرام را پیدا کنید و زمان پاسخ آن‌ها را روی اتصال خودتان بسنجید. برای تست نیازی به ورود به حساب تلگرام ندارید.
 
-ابزار دسکتاپ ویندوز برای پیدا کردن لینک‌های عمومی پروکسی تلگرام، سنجش اتصال و کپی نتیجه‌ها؛ با رابط فارسی و انگلیسی و فایل اجرایی مستقل.
+[![Download TGProxy for Windows](assets/download-windows.svg)](https://github.com/cloramin/TGProxy-Windows/releases/latest/download/TGProxy.exe)
 
-[English documentation](README.md)
+[SHA-256](https://github.com/cloramin/TGProxy-Windows/releases/latest/download/SHA256SUMS.txt) · [همهٔ نسخه‌ها](https://github.com/cloramin/TGProxy-Windows/releases)
 
-## دانلود برنامه
+برنامه را در پوشه‌ای قابل نوشتن اجرا کنید. در اولین اجرا زبان انگلیسی است. با دکمهٔ «فارسی» زبان را عوض کنید. برنامه انتخاب قبلی شما را نگه می‌دارد.
 
-[![دانلود مستقیم برای ویندوز](assets/download-windows.svg)](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe)
+![رابط فارسی](docs/screenshot-fa.png)
 
-**روی دکمهٔ بالا بزنید، فایل را دانلود کنید و با دوبارکلیک اجرا کنید. نصب پایتون لازم نیست.**
-
-| سیستم‌عامل | نسخه | دانلود |
-| --- | --- | --- |
-| ویندوز ۶۴ بیتی | v3.2.1 · آزمایشی | [دانلود مستقیم EXE](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/TelegramProxyFinder.exe) |
-
-فایل را در پوشه‌ای قابل نوشتن ذخیره کنید. این نسخه آزمایشی است؛ نسخه‌ای برای اندروید، مک و لینوکس ارائه نشده است.
-
-[همهٔ نسخه‌ها](https://github.com/cloramin/TelegramProxyFinder/releases) · [فایل بررسی صحت دانلود](https://github.com/cloramin/TelegramProxyFinder/releases/download/v3.2.1/SHA256SUMS.txt)
-
-![رابط فارسی برنامه](docs/screenshot-fa.png)
 
 ## شروع سریع
 
-۱. با دکمهٔ «دانلود» بالای همین صفحه، فایل `TelegramProxyFinder.exe` را دریافت کنید. برای اجرا نیازی به نصب پایتون نیست.
+۱. با دکمهٔ «دانلود» بالای همین صفحه، فایل `TGProxy.exe` را دریافت کنید. برای اجرا نیازی به نصب پایتون نیست.
 
 ۲. فایل را در پوشه‌ای قابل نوشتن قرار دهید و دوبار کلیک کنید.
 
@@ -125,7 +126,7 @@ python -m pip install -r requirements-build.txt
 
 <div dir="rtl">
 
-خروجی تک‌فایلی در `dist/TelegramProxyFinder.exe` ساخته می‌شود. خروجی پوشه‌ای باید همراه همهٔ فایل‌های پوشه‌اش توزیع شود. اجرای اول فایل مستقل ممکن است به‌خاطر استخراج موقت کتابخانه‌ها کمی بیشتر طول بکشد. فایل‌های ساخته‌شده امضای دیجیتال ندارند.
+خروجی تک‌فایلی در `dist/TGProxy.exe` ساخته می‌شود. خروجی پوشه‌ای باید همراه همهٔ فایل‌های پوشه‌اش توزیع شود. اجرای اول فایل مستقل ممکن است به‌خاطر استخراج موقت کتابخانه‌ها کمی بیشتر طول بکشد. فایل‌های ساخته‌شده امضای دیجیتال ندارند.
 
 ## انتشار در گیت‌هاب
 

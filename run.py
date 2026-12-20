@@ -26,7 +26,7 @@ if __name__ == '__main__':
         window.close()
         app.shutdown()
         output = Path(sys.argv[sys.argv.index('--self-test') + 1])
-        output.write_text(json.dumps({'ok': True, 'version': '3.2.1', 'frozen': getattr(sys, 'frozen', False)}))
+        output.write_text(json.dumps({'ok': True, 'version': '3.2.2', 'frozen': getattr(sys, 'frozen', False)}))
     else:
         from proxyfinder.app import main
         main()
