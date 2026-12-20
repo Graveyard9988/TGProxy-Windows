@@ -87,40 +87,58 @@ class Fetcher:
             raise
 
 
+RETRY_TIMEOUT = 10.0
+
+
+def _connect_ms(addresses, stop, timeout):
+    start = time.perf_counter()
+    expired = False
+    for family, kind, proto, _, target in addresses[:3]:
+        if stop.is_set():
+            return None
+        remaining = timeout - (time.perf_counter() - start)
+        if remaining <= 0:
+            raise TimeoutError
+        try:
+            with socket.socket(family, kind, proto) as sock:
+                sock.settimeout(remaining)
+                sock.connect(target)
+            return (time.perf_counter() - start) * 1000
+        except TimeoutError:
+            expired = True
+        except OSError:
+            continue
+    if expired:
+        raise TimeoutError
+    return None
+
+
 def tcp_ping(item, stop, timeout=2.5):
-    """Two TCP connections, NOT an MTProto authentication/Telegram health check."""
+    """Keep two successful samples. Only repeat a timed-out connect once per test."""
     if stop.is_set():
         return None
     try:
         addresses = socket.getaddrinfo(item['server'], item['port'], type=socket.SOCK_STREAM)
         addresses = [a for a in addresses if public_address(a[4][0])]
-        if not addresses:
-            return None
-        timings = []
-        for _ in range(2):
-            if stop.is_set():
-                return None
-            start = time.perf_counter()
-            connected = False
-            for family, kind, proto, _, target in addresses[:3]:
-                remaining = timeout - (time.perf_counter() - start)
-                if remaining <= 0:
-                    break
-                try:
-                    with socket.socket(family, kind, proto) as sock:
-                        sock.settimeout(remaining)
-                        sock.connect(target)
-                    connected = True
-                    break
-                except OSError:
-                    continue
-            if not connected:
-                return None
-            timings.append((time.perf_counter() - start) * 1000)
-        return dict(item, latency_ms=round(statistics.median(timings), 1), checks='TCP 2/2',
-                    tested_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'))
     except (OSError, ValueError):
         return None
+    timings = []
+    retried = False
+    while len(timings) < 2:
+        try:
+            ms = _connect_ms(addresses, stop, max(timeout, RETRY_TIMEOUT) if retried else timeout)
+        except TimeoutError:
+            if retried:
+                return dict(latency_ms=None, retried=True, error='CONNECT_TIMEOUT')
+            if stop.wait(0.25):
+                return None
+            retried = True
+            continue
+        if ms is None:
+            return None
+        timings.append(ms)
+    return dict(item, latency_ms=round(statistics.median(timings), 1), checks='TCP 2/2',
+                retried=retried, tested_at=time.strftime('%Y-%m-%dT%H:%M:%S%z'))
 
 
 def source_host(address):

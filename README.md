@@ -116,6 +116,8 @@ cell for the latest check time and error code. Explicitly selected links can be
 copied regardless of their current test status; top/all-pass exports
 exclude failed or pending checks.
 
+Four-digit delays keep their measured value. On timeout, TCP and MTProto each get one retry after 250 ms with a 10-second timeout. Repeated timeouts are marked **Uncertain**, excluded from failure notifications and preserved by **Remove failed**. A confirmed MTProto response still takes priority. The overall scan deadline still applies.
+
 ## Discovery and limits
 
 Built-in public sources:

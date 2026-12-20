@@ -54,6 +54,9 @@ TEXT = {
  'filter_tcp': ('فقط پاسخ TCP', 'TCP only'),
  'filter_failed': ('ناموفق', 'Failed'),
  'test_failed': ('ناموفق', 'Failed'),
+ 'uncertain': ('نامشخص', 'Uncertain'),
+ 'retry_tip': ('پس از وقفه، با مهلت ۱۰ ثانیه دوباره تست شد.', 'Retested with a 10-second timeout after a timeout.'),
+ 'retry_policy': ('پس از پایان مهلت، یک بار دیگر با مهلت ۱۰ ثانیه تست می‌شود. سقف زمان اسکن پابرجاست.', 'On timeout, retry once with 10 seconds. The overall scan deadline still applies.'),
  'test_timeout': ('پایان مهلت', 'Timed out'),
  'fastest': ('کمترین پینگ TCP', 'Lowest TCP ping'),
  'slowest': ('بیشترین پینگ TCP', 'Highest TCP ping'),
@@ -281,7 +284,7 @@ class Window(QMainWindow):
         self.search.setMinimumWidth(140)
         self.search.textChanged.connect(self.filter_rows)
         row.addWidget(self.search, 1)
-        self.result_filter = self.combo(['filter_all', 'filter_real', 'filter_tcp', 'filter_failed'])
+        self.result_filter = self.combo(['filter_all', 'filter_real', 'filter_tcp', 'filter_failed', 'uncertain'])
         self.result_filter.currentIndexChanged.connect(self.filter_rows)
         row.addWidget(self.result_filter)
         testing.addLayout(row)
@@ -409,6 +412,7 @@ class Window(QMainWindow):
                 combo.setItemText(i, self.t(key))
             combo.setMinimumWidth(combo.fontMetrics().horizontalAdvance(max([self.t(k) for k in keys], key=len)) + 48)
             combo.blockSignals(False)
+        self.timeout.setToolTip(self.t('retry_policy'))
         self.search.setPlaceholderText(self.t('filter'))
         self.test_visible_button.setToolTip(self.t('test_visible_tip'))
         self.selection_copy.setToolTip(self.t('copy_selected'))
@@ -483,6 +487,8 @@ class Window(QMainWindow):
             def number(key):
                 if item.get(key) is not None:
                     return f"{item[key]:.1f}"
+                if item.get(key.split('_')[0] + '_status') == 'timeout':
+                    return self.t('uncertain')
                 if item.get(key.split('_')[0] + '_status') == 'failed':
                     timed_out = key == 'real_ms' and 'TIMEOUT' in str(item.get('real_error', ''))
                     return self.t('test_timeout' if timed_out else 'test_failed')
@@ -508,6 +514,8 @@ class Window(QMainWindow):
                 if col in (3, 4):
                     prefix = 'tcp' if col == 3 else 'real'
                     tooltip = self.t(prefix + '_tip') + '\n' + item.get(prefix + '_tested_at', '')
+                    if item.get(prefix + '_retried'):
+                        tooltip += '\n' + self.t('retry_tip')
                     if col == 4 and item.get('real_error'):
                         tooltip += '\n' + item['real_error']
                 cell.setToolTip(tooltip)
@@ -525,7 +533,7 @@ class Window(QMainWindow):
         for row in range(self.table.rowCount()):
             item = self.items[self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)]
             kind = self.result_filter.currentIndex()
-            matches = [True, item.get('state') == 'verified', item.get('tcp_ms') is not None and item.get('real_ms') is None, item.get('state') in ('unreachable', 'protocol_failed', 'interrupted')][kind]
+            matches = [True, item.get('state') == 'verified', item.get('tcp_ms') is not None and item.get('real_ms') is None, item.get('state') in ('unreachable', 'protocol_failed', 'interrupted'), item.get('state') == 'uncertain'][kind]
             self.table.setRowHidden(row, not matches or query not in (item['server'] + ' ' + item['source']).casefold())
         self.update_selection_actions()
 
@@ -578,6 +586,8 @@ class Window(QMainWindow):
                 for item in config['items']:
                     self.items[item['link']] = dict(item, state='testing', tested_at='')
                     for prefix in ('tcp', 'real') if config['test_kind'] == 'both' else (config['test_kind'],):
+                        self.items[item['link']][prefix + '_retried'] = False
+                        self.items[item['link']][prefix + '_error'] = None
                         self.items[item['link']][prefix + '_ms'] = None
                         self.items[item['link']][prefix + '_status'] = 'testing'
                 self.render_table()
@@ -639,12 +649,14 @@ class Window(QMainWindow):
                 self.tools.record(item)
                 if self.tools.checking:
                     continue
-                if item.get('state') in ('reachable', 'verified') or item.get('tcp_ms') is not None or self.scan_mode == 'test':
+                if item.get('state') in ('reachable', 'verified', 'uncertain') or item.get('tcp_ms') is not None or self.scan_mode == 'test':
                     previous = self.items.get(item['link'], {})
                     self.items[item['link']] = dict(previous, **item)
-                    if item.get('test_kind') == 'tcp' and item.get('tcp_status') == 'failed':
+                    if item.get('test_kind') == 'tcp' and item.get('tcp_status') in ('failed', 'timeout'):
                         self.items[item['link']]['real_ms'] = None
                         self.items[item['link']]['real_status'] = 'not_tested'
+                        self.items[item['link']]['real_retried'] = False
+                        self.items[item['link']]['real_error'] = None
                     changed = True
             elif kind == 'progress' and not self.tools.checking:
                 self.stats.update({k: event[k] for k in ('found', 'tested', 'elapsed')})
