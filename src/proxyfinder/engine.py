@@ -86,7 +86,7 @@ class Engine:
                 self.finished[key] = checked
                 self.active -= 1
                 self.tested += 1
-                if checked['state'] not in ('reachable', 'verified'):
+                if checked['state'] in ('unreachable', 'protocol_failed'):
                     self.failed += 1
                 for item in self.endpoints[key]:
                     self.result(item, checked)

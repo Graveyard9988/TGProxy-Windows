@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as d:
     results=[e['item'] for e in events if e['type']=='result']
     print('LIVE sample',len(items),'results',len(results),'TCP',sum(x.get('tcp_status')=='ok' for x in results),
           'MTProto',sum(x.get('real_status')=='ok' for x in results),flush=True)
+    print('Retries',sum(bool(x.get('tcp_retried')) for x in results),sum(bool(x.get('real_retried')) for x in results))
     print('By feed',Counter((x['source'],x['state']) for x in results))
     print('Real ms',sorted(x['real_ms'] for x in results if x.get('real_ms') is not None))
     print('Errors',Counter(x.get('real_error') for x in results))
