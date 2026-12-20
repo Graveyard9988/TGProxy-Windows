@@ -124,6 +124,9 @@ Built-in public sources:
 - [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto)
 - [0xRadikal/Free-Telegram-Proxy](https://github.com/0xRadikal/Free-Telegram-Proxy)
 - [tgmtproxy/telegram-mtproto-proxy-list](https://github.com/tgmtproxy/telegram-mtproto-proxy-list)
+- [Therealwh/MTPproxyLIST](https://github.com/Therealwh/MTPproxyLIST)
+- [suryadev-sm/free-mtproto-proxy-list](https://github.com/suryadev-sm/free-mtproto-proxy-list)
+- [leshchenko1979/tgproxy](https://github.com/leshchenko1979/tgproxy)
 
 The app reads text files; it does not run code from those repositories. Repository
 stars and public availability are not endorsements. Discovery is bounded by

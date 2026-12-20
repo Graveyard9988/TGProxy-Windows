@@ -87,6 +87,9 @@
 - [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto)
 - [0xRadikal/Free-Telegram-Proxy](https://github.com/0xRadikal/Free-Telegram-Proxy)
 - [tgmtproxy/telegram-mtproto-proxy-list](https://github.com/tgmtproxy/telegram-mtproto-proxy-list)
+- [Therealwh/MTPproxyLIST](https://github.com/Therealwh/MTPproxyLIST)
+- [suryadev-sm/free-mtproto-proxy-list](https://github.com/suryadev-sm/free-mtproto-proxy-list)
+- [leshchenko1979/tgproxy](https://github.com/leshchenko1979/tgproxy)
 
 برنامه فقط متن منابع را می‌خواند و کد آن‌ها را اجرا نمی‌کند. کل گیت‌هاب جست‌وجو نمی‌شود؛ تعداد فایل‌ها، لینک‌ها، مهلت اجرا و محدودیت API حدود کار را تعیین می‌کنند. عمومی‌بودن مخزن یا ستاره‌های آن تأیید اعتبار گرداننده نیست.
 

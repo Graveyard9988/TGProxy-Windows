@@ -1,4 +1,5 @@
 """Input validation, bounded GitHub downloads and public-address TCP probes."""
+import base64
 import html
 import ipaddress
 import json
@@ -11,7 +12,7 @@ import urllib.error
 import urllib.parse as url
 import urllib.request
 
-LINK = re.compile(r'(?:https?://(?:t\.me|telegram\.me)/proxy\?|tg://proxy\?)[^\s<>"\'`]+', re.I)
+LINK = re.compile(r'(?:https?://(?:t\.me|telegram\.me)/proxy\?|tg://proxy\?)[^|\s<>"\'`]+', re.I)
 MAX_BYTES = 2_000_000
 
 def parse_links(text, source):
@@ -21,7 +22,18 @@ def parse_links(text, source):
             params = url.parse_qs(url.urlsplit(match.rstrip(').,;]}')).query)
             server = params['server'][0].strip().lower().rstrip('.')
             port = int(params['port'][0])
-            secret = params['secret'][0].lower()
+            raw = params['secret'][0]
+            if re.fullmatch(r'[0-9a-fA-F]+', raw):
+                secret = raw.lower()
+            elif len(raw) <= 364 and re.fullmatch(r'[A-Za-z0-9_-]+={0,2}', raw):
+                # Telegram URL-safe Base64 secrets are case sensitive.
+                data = base64.urlsafe_b64decode(raw + '=' * (-len(raw) % 4))
+                canonical = base64.urlsafe_b64encode(data).decode('ascii')
+                if raw not in (canonical, canonical.rstrip('=')):
+                    continue
+                secret = data.hex()
+            else:
+                continue
             if not 1 <= port <= 65535 or len(server) > 253:
                 continue
             try:
