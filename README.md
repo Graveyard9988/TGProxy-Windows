@@ -4,10 +4,9 @@
 
 <p align="center"><strong>TGProxy · Windows x64</strong> · NiMAR </p>
 
-## Windows fork · Nimku tools
+## Nimku tools for Windows
 
-Build this fork from source to use these additions. The download links below
-point to the original project. Features are inspired by
+To try these additions before release, build from source. Features are inspired by
 [Nimku Proxy](https://github.com/Nimku/Mtproxy-finder-app).
 
 Select a row and click **Open in Telegram** to hand the link to Telegram Desktop.
